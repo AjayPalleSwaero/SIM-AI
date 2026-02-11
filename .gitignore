@@ -1,0 +1,23 @@
+# API keys
+config/.env
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Results and outputs
+results_*/
+*.xlsx
+*.json
+
+# OS
+.DS_Store
+*.swp
+*~
+.~lock.*
+
+# IDE
+.vscode/
+.idea/

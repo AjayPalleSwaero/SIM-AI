@@ -12,6 +12,11 @@ results_*/
 *.xlsx
 *.json
 
+# Generated dashboards (recreate with create_dashboard.py and create_interactive_dashboard.py)
+chart_*.png
+dashboard*.html
+evaluation_dashboard.png
+
 # OS
 .DS_Store
 *.swp

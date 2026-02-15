@@ -6,8 +6,8 @@ Routes calls to the correct provider based on model name.
 import os
 from dotenv import load_dotenv
 
-# Load environment variables from config/.env
-load_dotenv("config/.env")
+# Load environment variables from .env
+load_dotenv()
 
 # LLM SDK imports
 try:

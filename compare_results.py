@@ -195,16 +195,16 @@ def write_comparison_excel(rows: list[dict], output_path: Path):
     for metric in METRICS:
         mt = metric.title()
         # Per model: score, range, group
-        for md in model_displays:
+        for mk, md in zip(model_keys, model_displays):
             top_row.extend([mt, mt, mt])
             sub_row.extend([f"{md}_score", f"{md}_range", f"{md}_group"])
         # Human
         top_row.extend([mt, mt])
         sub_row.extend(["Human_range", "Human_group"])
         # Per-metric match flags
-        for md in model_displays:
+        for mk, md in zip(model_keys, model_displays):
             top_row.append(mt)
-            sub_row.append(f"{md}_match")
+            sub_row.append(f"{mk}_{metric}_match")
 
     # Feedback columns
     for md in model_displays:

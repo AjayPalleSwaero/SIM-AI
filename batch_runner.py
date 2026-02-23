@@ -37,7 +37,11 @@ def main():
     args = parser.parse_args()
 
     # Load and clean ideas
-    df = pd.read_csv(args.ideas)
+    # df = pd.read_csv(args.ideas)
+    try:
+        df = pd.read_csv(args.ideas, encoding="utf-8")
+    except UnicodeDecodeError:
+        df = pd.read_csv(args.ideas, encoding="cp1252")
     df["Problem"] = df["Problem"].apply(clean_text)
     df["Solution"] = df["Solution"].apply(clean_text)
 

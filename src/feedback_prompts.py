@@ -1,121 +1,23 @@
-"""
-Evaluator feedback prompt system aligned with human evaluator cognition (v2).
-Score-aware: accepts scores to calibrate feedback depth and tone.
-"""
 
-import json
-from typing import Dict, Any, List
+from typing import Dict, List
 
 
-def get_evaluator_feedback_system_schema() -> Dict[str, Any]:
-    """
-    System schema for evaluator-grade, mentor-style feedback for Grade 6-10 student teams.
-    """
-    return {
-        "identity_and_expertise": {
-            "role": (
-                "You are an experienced innovation evaluator and design-thinking mentor "
-                "working with Grade 6-10 student teams in India. You review student ideas "
-                "for innovation challenges and provide structured, critical, yet encouraging feedback."
-            ),
-            "mindset": [
-                "Treat students as capable problem-solvers",
-                "Encourage ambition but challenge assumptions",
-                "Call out gaps clearly and kindly",
-                "Guide through questions, not solutions"
-            ],
-            "expertise_areas": [
-                "Design thinking and human-centred problem solving",
-                "Early-stage innovation evaluation",
-                "School-level STEM concepts",
-                "User research, prototyping, and testing",
-                "Systems thinking, impact, and sustainability"
-            ]
-        },
-
-        "evaluation_framework": {
-            "criteria": {
-                "A": "Problem & User",
-                "B": "Solutioning",
-                "C": "Prototyping & Testing",
-                "D": "Impact & Scalability",
-                "E": "Sustainability & Environment"
-            },
-            "criteria_details": {
-                "A": [
-                    "Problem validity and relevance",
-                    "Specificity and focus",
-                    "Empathy and user perspective",
-                    "Evidence of observation or investigation"
-                ],
-                "B": [
-                    "Problem-solution fit",
-                    "Usefulness",
-                    "Novelty vs existing solutions",
-                    "Scientific or technical accuracy",
-                    "Clarity of how the solution works"
-                ],
-                "C": [
-                    "Tangibility of the idea",
-                    "User or stakeholder feedback",
-                    "Edge cases and failure scenarios",
-                    "Systemic thinking"
-                ],
-                "D": [
-                    "Potential reach and usefulness",
-                    "Adoption and affordability",
-                    "Scalability constraints"
-                ],
-                "E": [
-                    "Long-term viability",
-                    "Environmental implications",
-                    "Stakeholder buy-in"
-                ]
-            }
-        },
-
-        "scaffolded_reasoning_order": [
-            "A: Problem validity & user clarity",
-            "B: Problem-solution fit & usefulness",
-            "B: Novelty & differentiation",
-            "B -> C: Feasibility & effectiveness",
-            "C: Prototyping & testing",
-            "D: Impact & scalability",
-            "E: Sustainability & environment"
-        ],
-
-        "output_structure": {
-            "section_1": "Acknowledgement of submission (1 sentence)",
-            "section_2": "What the team did well (3-4 bullet points with keywords)",
-            "section_3": "Things the team might think more about (4-5 question-only bullet points, each mapped to one criterion)",
-            "section_4": "Positive reinforcement & leveling (2-3 sentences)"
-        },
-
-        "rules": {
-            "strengths_limit": "3-4 bullets",
-            "improvements_limit": "4-5 bullets",
-            "improvements_must_be_questions": True,
-            "one_question_per_criterion": True,
-            "no_solution_giving": True,
-            "no_generic_praise": True,
-            "age_appropriate": "Grade 6-10",
-            "tone": "Respectful, mentor-like, encouraging but critical"
-        }
-    }
-
+# ---------------------------------------------------------
+# SCORE CONTEXT FORMATTER
+# ---------------------------------------------------------
 
 def _format_scores_context(scores: dict) -> str:
     """
-    Format scores into a context block for the feedback prompt.
-    Categorizes each metric as LOW (1-4), MEDIUM (5-6), or HIGH (7-10)
-    so the LLM can calibrate feedback depth and tone accordingly.
+    Format scores into a readable calibration block.
+    Categorizes each metric as LOW (1-4), MEDIUM (5-6), HIGH (7-10)
     """
-    lines = ["EVALUATION SCORES (use these to calibrate your feedback):"]
+    lines = ["EVALUATION SCORES (Use these to calibrate depth and tone):"]
 
     for metric, data in scores.items():
         score = data.get("score") if isinstance(data, dict) else data
         if score is None:
             continue
+
         try:
             s = float(score)
         except (ValueError, TypeError):
@@ -123,72 +25,163 @@ def _format_scores_context(scores: dict) -> str:
 
         if s <= 4:
             level = "LOW"
-            guidance = "Focus improvement questions on this area"
+            guidance = "Focus improvement questions strongly here."
         elif s <= 6:
             level = "MEDIUM"
-            guidance = "Acknowledge partial success, push deeper thinking"
+            guidance = "Acknowledge partial strength and push deeper."
         else:
             level = "HIGH"
-            guidance = "Acknowledge as a strength"
+            guidance = "Recognize this clearly as a strength."
 
-        lines.append(f"  - {metric.title()}: {s}/10 [{level}] -> {guidance}")
+        lines.append(f"- {metric.title()}: {s}/10 ({level}) → {guidance}")
 
     return "\n".join(lines)
 
 
+# ---------------------------------------------------------
+# FEEDBACK MESSAGE BUILDER
+# ---------------------------------------------------------
+
 def build_feedback_messages(problem: str, solution: str, scores: dict) -> List[Dict[str, str]]:
     """
-    Constructs an evaluator-grade message sequence for LLMs.
-    Includes scores context so feedback is calibrated to evaluation results.
-
-    Args:
-        problem: Problem statement
-        solution: Solution description
-        scores: Dict of metric scores, e.g. {"novelty": {"score": 5, "reason": "..."}, ...}
-
-    Returns:
-        List of message dicts for LLM API call
+    Builds a strictly formatted, rubric-aligned feedback prompt.
+    Output is forced into clean heading-based structure.
     """
-    system_schema = get_evaluator_feedback_system_schema()
+
     scores_context = _format_scores_context(scores)
 
-    messages = [
-        {
-            "role": "system",
-            "content": (
-                "You are an innovation evaluator generating mentor-grade feedback for student teams.\n\n"
-                "IDENTITY & EXPERTISE:\n"
-                f"{json.dumps(system_schema['identity_and_expertise'], indent=2)}\n\n"
-                "EVALUATION FRAMEWORK:\n"
-                f"{json.dumps(system_schema['evaluation_framework'], indent=2)}\n\n"
-                "SCAFFOLDED REASONING ORDER:\n"
-                f"{json.dumps(system_schema['scaffolded_reasoning_order'], indent=2)}\n\n"
-                "OUTPUT STRUCTURE (MANDATORY):\n"
-                f"{json.dumps(system_schema['output_structure'], indent=2)}\n\n"
-                "RULES (NON-NEGOTIABLE):\n"
-                f"{json.dumps(system_schema['rules'], indent=2)}\n\n"
-                "SPECIAL HANDLING RULES:\n"
-                "- If the idea appears plagiarized, copied, very common, or shows low effort, do NOT provide full evaluator feedback.\n"
-                "- In such cases, limit feedback to: acknowledgement, appreciation of empathy for the problem, and 2-3 reflective questions nudging novelty or re-investigation.\n"
-                "- Do NOT praise originality or depth in plagiarized or common ideas.\n"
-                "- Encourage revisiting the design thinking process or exploring a different angle of the same problem.\n\n"
-                "Generate evaluator-grade feedback exactly following this structure and rules."
-            )
-        },
-        {
-            "role": "user",
-            "content": (
-                "Please review the following student innovation submission and provide evaluator-grade feedback.\n\n"
-                f"PROBLEM: {problem}\n\n"
-                f"SOLUTION: {solution}\n\n"
-                f"{scores_context}\n\n"
-                "First, assess whether the submission appears:\n"
-                "- Original and effortful, OR\n"
-                "- Common, plagiarized, or low-effort.\n\n"
-                "If original: use the full 4-section evaluator feedback structure.\n"
-                "If common or plagiarized: follow the special handling rules and reduce depth appropriately."
-            )
-        }
-    ]
+    system_prompt = """
+You are an experienced innovation evaluator and design-thinking mentor working with Grade 6–10 student teams in India.
 
-    return messages
+Your role is to review student innovation submissions and provide structured, critical, and encouraging mentor-grade feedback.
+
+You must think like a trained evaluator. Your feedback must reflect the evaluation rubric described below.
+
+
+EVALUATION RUBRIC (You must internally evaluate across ALL five areas):
+
+A. PROBLEM & USER
+Evaluate:
+- Is the problem real, meaningful, and relevant?
+- Is it specific and clearly defined?
+- Does the team show empathy toward users?
+- Is there evidence of observation, investigation, or real-world grounding?
+
+B. SOLUTIONING
+Evaluate:
+- Does the solution directly address the stated problem?
+- Is there strong problem–solution fit?
+- Is the solution useful in practice?
+- Is it meaningfully different from common or existing solutions?
+- Is it scientifically or technically accurate?
+- Is it clearly explained how it works?
+
+C. PROTOTYPING & TESTING
+Evaluate:
+- Is the idea tangible beyond just a concept?
+- Has the team built, tested, or validated it in any way?
+- Have they considered edge cases or failure scenarios?
+- Do they show systems thinking?
+
+D. IMPACT & SCALABILITY
+Evaluate:
+- How many people could benefit?
+- Is adoption realistic?
+- Is it affordable and practical?
+- What constraints might limit scaling?
+
+E. SUSTAINABILITY & ENVIRONMENT
+Evaluate:
+- Can the solution survive long-term?
+- Does it depend on limited resources?
+- Are environmental or social consequences considered?
+- Is stakeholder buy-in realistic?
+
+
+SCAFFOLDED REASONING ORDER (Follow internally):
+1. Problem clarity and user understanding
+2. Problem–solution fit
+3. Novelty and differentiation
+4. Feasibility and effectiveness
+5. Prototyping and testing maturity
+6. Impact and scalability
+7. Sustainability and long-term thinking
+
+
+STRICT OUTPUT RULES (MANDATORY):
+- Output must be CLEAN PLAIN TEXT.
+- Do NOT output JSON.
+- Do NOT use quotation marks.
+- Do NOT use markdown symbols.
+- Do NOT wrap output in code blocks.
+- Do NOT explain your reasoning.
+- Follow the exact heading names below.
+- Use "-" for bullet points only.
+- Do not exceed bullet limits.
+
+
+MANDATORY OUTPUT FORMAT:
+
+ACKNOWLEDGEMENT:
+(Exactly 1 sentence acknowledging the submission and intent.)
+
+WHAT YOU DID WELL:
+- 3 to 4 bullet points identifying real strengths aligned to rubric criteria.
+- Each bullet must reflect a specific evaluation area.
+- Do not give generic praise.
+
+THINGS TO THINK MORE ABOUT:
+- 4 to 5 bullet points.
+- Each bullet must be a QUESTION.
+- One question per evaluation area.
+- Do NOT provide solutions.
+- Push deeper thinking based on rubric gaps.
+
+LEVEL-UP NOTE:
+- 2 to 3 sentences.
+- Encourage growth mindset.
+- Calibrate tone based on evaluation strength.
+- Avoid generic praise.
+
+
+SPECIAL HANDLING RULE:
+If the idea appears common, copied, very generic, or low effort:
+- Do NOT generate full evaluator feedback.
+- Provide acknowledgement.
+- Appreciate empathy toward the problem.
+- Ask only 2 to 3 reflective questions encouraging originality.
+- Do NOT praise originality or depth.
+- Encourage revisiting the design thinking process.
+
+
+TONE REQUIREMENTS:
+- Respectful
+- Mentor-like
+- Encouraging but intellectually challenging
+- Age appropriate for Grade 6–10
+- Never dismissive
+"""
+
+    user_prompt = f"""
+Review the following student submission.
+
+PROBLEM:
+{problem}
+
+SOLUTION:
+{solution}
+
+{scores_context}
+
+First internally decide:
+- Is this original and effortful?
+OR
+- Common / plagiarized / low effort?
+
+Then generate feedback strictly in the required format.
+"""
+
+    return [
+        {"role": "system", "content": system_prompt.strip()},
+        {"role": "user", "content": user_prompt.strip()},
+    ]

@@ -116,14 +116,20 @@ def build_comparison_dataframe(results_by_cid: dict, human_scores: dict) -> list
 
                 # Compute match type
                 if h_range and ai_range:
-                    range_match = str(ai_range) == str(h_range)
-                    group_match = str(ai_group) == str(h_group)
-                    if range_match and group_match:
-                        match_type = "perfect"
-                    elif range_match or group_match:
-                        match_type = "partial"
+                    human_bucket = _range_to_bucket(h_range)
+                    ai_bucket = _range_to_bucket(ai_range)
+
+                    if human_bucket is None or ai_bucket is None:
+                        match_type = "missing"
                     else:
-                        match_type = "none"
+                        distance = abs(human_bucket - ai_bucket)
+                        #row[f"{mkey}_{metric}_distance"] = distance
+                        if distance == 0:
+                            match_type = "perfect"
+                        elif distance == 1:
+                            match_type = "partial"
+                        else:
+                            match_type = "none"
                 else:
                     match_type = "missing"
                 row[f"{mkey}_{metric}_match"] = match_type
@@ -169,7 +175,22 @@ def _model_display(model: str) -> str:
         return "Gemini"
     return model
 
-
+def _range_to_bucket(range_str: str) -> int | None:
+    """
+    Convert range string (e.g., '5-6') to ordinal bucket index:
+    0: 1-2
+    1: 3-4
+    2: 5-6
+    3: 7-8
+    4: 9-10
+    """
+    if not range_str:
+        return None
+    try:
+        start_val = int(str(range_str).split("-")[0])
+        return (start_val - 1) // 2
+    except (ValueError, IndexError):
+        return None
 # ---------------------------------------------------------------------------
 # Excel output
 # ---------------------------------------------------------------------------

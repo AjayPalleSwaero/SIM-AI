@@ -1,0 +1,15 @@
+[Unit]
+Description=SIM-AI Evaluation API (Gunicorn)
+After=network.target
+
+[Service]
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/home/ec2-user/SIM-AI/api
+EnvironmentFile=/home/ec2-user/SIM-AI/.env
+ExecStart=/home/ec2-user/SIM-AI/.venv/bin/gunicorn config.wsgi:application -c /home/ec2-user/SIM-AI/api/deploy/gunicorn.conf.py
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

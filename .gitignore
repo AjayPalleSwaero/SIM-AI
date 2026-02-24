@@ -11,6 +11,7 @@ venv/
 results_*/
 *.xlsx
 *.json
+!*.postman_collection.json
 
 # Generated dashboards (recreate with create_dashboard.py and create_interactive_dashboard.py)
 chart_*.png
@@ -22,6 +23,10 @@ evaluation_dashboard.png
 *.swp
 *~
 .~lock.*
+
+# Django
+db.sqlite3
+staticfiles/
 
 # IDE
 .vscode/

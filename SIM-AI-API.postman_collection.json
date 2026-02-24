@@ -1,0 +1,99 @@
+{
+	"info": {
+		"name": "SIM-AI Evaluation API",
+		"description": "API for evaluating student innovation ideas. Scores ideas on 5 dimensions (Novelty, Usefulness, Feasibility, Scalability, Sustainability) and optionally generates mentor feedback.",
+		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+	},
+	"variable": [
+		{
+			"key": "base_url",
+			"value": "http://43.205.229.20",
+			"type": "string"
+		}
+	],
+	"item": [
+		{
+			"name": "Health Check",
+			"request": {
+				"method": "GET",
+				"header": [],
+				"url": {
+					"raw": "{{base_url}}/health/",
+					"host": ["{{base_url}}"],
+					"path": ["health", ""]
+				},
+				"description": "Check if the API server is running."
+			},
+			"response": []
+		},
+		{
+			"name": "Evaluate Idea - Scores + Feedback",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"id\": \"SIM-2025-1234\",\n  \"problem\": \"Students in rural areas lack access to quality science labs, limiting their ability to perform experiments required by their curriculum.\",\n  \"solution\": \"A mobile app that uses AR to simulate science experiments. Students point their phone camera at printed worksheets to see 3D chemical reactions, physics simulations, and biology dissections overlaid in augmented reality.\"\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/evaluate_students_ideas/",
+					"host": ["{{base_url}}"],
+					"path": ["api", "evaluate_students_ideas", ""]
+				},
+				"description": "Evaluate a student idea with scores AND feedback (default mode). Uses gemini-2.5-flash by default. Response time: 15-60 seconds."
+			},
+			"response": []
+		},
+		{
+			"name": "Evaluate Idea - Scores Only",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"id\": \"SIM-2025-5678\",\n  \"problem\": \"Food waste in school cafeterias leads to environmental and financial losses.\",\n  \"solution\": \"A smart tray system that weighs leftover food and displays real-time waste statistics on a cafeteria dashboard, encouraging students to reduce waste through gamification.\",\n  \"is_feedback\": false\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/evaluate_students_ideas/",
+					"host": ["{{base_url}}"],
+					"path": ["api", "evaluate_students_ideas", ""]
+				},
+				"description": "Evaluate a student idea with scores ONLY (no feedback). Faster response since it skips feedback generation."
+			},
+			"response": []
+		},
+		{
+			"name": "Evaluate Idea - Custom Model (GPT-4o-mini)",
+			"request": {
+				"method": "POST",
+				"header": [
+					{
+						"key": "Content-Type",
+						"value": "application/json"
+					}
+				],
+				"body": {
+					"mode": "raw",
+					"raw": "{\n  \"id\": \"SIM-2025-9999\",\n  \"problem\": \"Farmers in remote villages lack real-time weather data, leading to crop losses from unexpected weather events.\",\n  \"solution\": \"A low-cost IoT weather station using Arduino sensors that sends SMS alerts to farmers about upcoming rain, frost, or heatwaves. Powered by solar panels and costs under Rs 500 to build.\",\n  \"model\": \"gpt-4o-mini\",\n  \"is_feedback\": true\n}"
+				},
+				"url": {
+					"raw": "{{base_url}}/api/evaluate_students_ideas/",
+					"host": ["{{base_url}}"],
+					"path": ["api", "evaluate_students_ideas", ""]
+				},
+				"description": "Evaluate using a specific model (gpt-4o-mini). Supported models: gemini-2.5-flash (default), gpt-4o-mini, gpt-5."
+			},
+			"response": []
+		}
+	]
+}

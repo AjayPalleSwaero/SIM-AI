@@ -1,7 +1,7 @@
 {
 	"info": {
 		"name": "SIM-AI Evaluation API",
-		"description": "API for evaluating student innovation ideas. Scores ideas on 5 dimensions (Novelty, Usefulness, Feasibility, Scalability, Sustainability) and optionally generates mentor feedback.",
+		"description": "API for evaluating student innovation ideas. Each request runs all 3 AI models (Gemini 2.5 Flash, GPT-4o-mini, GPT-5) in parallel and returns scores + feedback from each.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"variable": [
@@ -27,7 +27,7 @@
 			"response": []
 		},
 		{
-			"name": "Evaluate Idea - Scores + Feedback",
+			"name": "Evaluate Idea - All Models (Scores + Feedback)",
 			"request": {
 				"method": "POST",
 				"header": [
@@ -45,12 +45,12 @@
 					"host": ["{{base_url}}"],
 					"path": ["api", "evaluate_students_ideas", ""]
 				},
-				"description": "Evaluate a student idea with scores AND feedback (default mode). Uses gemini-2.5-flash by default. Response time: 15-60 seconds."
+				"description": "Evaluate a student idea with scores AND feedback from all 3 models (gemini-2.5-flash, gpt-4o-mini, gpt-5) in parallel. Response time: 20-60 seconds."
 			},
 			"response": []
 		},
 		{
-			"name": "Evaluate Idea - Scores Only",
+			"name": "Evaluate Idea - All Models (Scores Only)",
 			"request": {
 				"method": "POST",
 				"header": [
@@ -68,30 +68,7 @@
 					"host": ["{{base_url}}"],
 					"path": ["api", "evaluate_students_ideas", ""]
 				},
-				"description": "Evaluate a student idea with scores ONLY (no feedback). Faster response since it skips feedback generation."
-			},
-			"response": []
-		},
-		{
-			"name": "Evaluate Idea - Custom Model (GPT-4o-mini)",
-			"request": {
-				"method": "POST",
-				"header": [
-					{
-						"key": "Content-Type",
-						"value": "application/json"
-					}
-				],
-				"body": {
-					"mode": "raw",
-					"raw": "{\n  \"id\": \"SIM-2025-9999\",\n  \"problem\": \"Farmers in remote villages lack real-time weather data, leading to crop losses from unexpected weather events.\",\n  \"solution\": \"A low-cost IoT weather station using Arduino sensors that sends SMS alerts to farmers about upcoming rain, frost, or heatwaves. Powered by solar panels and costs under Rs 500 to build.\",\n  \"model\": \"gpt-4o-mini\",\n  \"is_feedback\": true\n}"
-				},
-				"url": {
-					"raw": "{{base_url}}/api/evaluate_students_ideas/",
-					"host": ["{{base_url}}"],
-					"path": ["api", "evaluate_students_ideas", ""]
-				},
-				"description": "Evaluate using a specific model (gpt-4o-mini). Supported models: gemini-2.5-flash (default), gpt-4o-mini, gpt-5."
+				"description": "Evaluate a student idea with scores ONLY (no feedback) from all 3 models. Faster response since it skips feedback generation."
 			},
 			"response": []
 		}

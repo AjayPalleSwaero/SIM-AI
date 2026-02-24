@@ -61,20 +61,27 @@ def compute_alignment_statistics(df: pd.DataFrame, models: list[str]) -> dict:
             if col not in df.columns:
                 continue
 
-            counts = df[col].value_counts()
-            total = int(counts.sum())
-            perfect = int(counts.get("perfect", 0))
-            partial = int(counts.get("partial", 0))
-            none_count = int(counts.get("none", 0))
+            series = df[col]
+
+            perfect = (series == "perfect").sum()
+            partial = (series == "partial").sum()
+            none = (series == "none").sum()
+            valid_labels = {"perfect", "partial", "none"}
+            missing = (~series.str.lower().isin(valid_labels)).sum()
+            # missing = series.isna().sum() + (series == "").sum()
+
+            total = perfect + partial + none + missing
 
             stats[mkey][metric] = {
                 "perfect_count": perfect,
                 "partial_count": partial,
-                "none_count": none_count,
+                "none_count": none,
+                "missing_count": missing,
                 "total": total,
                 "perfect_pct": (perfect / total * 100) if total else 0,
                 "partial_pct": (partial / total * 100) if total else 0,
-                "none_pct": (none_count / total * 100) if total else 0,
+                "none_pct": (none / total * 100) if total else 0,
+                "missing_pct" : (missing / total) * 100 if total else 0,
             }
     return stats
 
@@ -121,20 +128,29 @@ def analyze_alignment_patterns(df: pd.DataFrame, models: list[str], stats: dict)
 
     # Model ranking (by total perfect+partial across all metrics)
     model_ranking = []
+
     for mkey in models:
         total_perfect = sum(stats[mkey][m]["perfect_count"] for m in METRICS if m in stats[mkey])
         total_partial = sum(stats[mkey][m]["partial_count"] for m in METRICS if m in stats[mkey])
+        total_none = sum(stats[mkey][m]["none_count"] for m in METRICS if m in stats[mkey])
+        total_missing = sum(stats[mkey][m]["missing_count"] for m in METRICS if m in stats[mkey])
         total_valid = sum(stats[mkey][m]["total"] for m in METRICS if m in stats[mkey])
-        score = total_perfect + 0.5 * total_partial  # weight perfect more
+
+        score = total_perfect + 0.5 * total_partial - 0.5 * total_missing
+
         model_ranking.append({
             "model": _model_display(mkey),
             "model_key": mkey,
             "perfect": total_perfect,
             "partial": total_partial,
-            "none": sum(stats[mkey][m]["none_count"] for m in METRICS if m in stats[mkey]),
+            "none": total_none,
+            "missing": total_missing,
             "total": total_valid,
             "score": score,
             "perfect_pct": (total_perfect / total_valid * 100) if total_valid else 0,
+            "partial_pct": (total_partial / total_valid * 100) if total_valid else 0,
+            "none_pct": (total_none / total_valid * 100) if total_valid else 0,
+            "missing_pct": (total_missing / total_valid * 100) if total_valid else 0,
         })
     model_ranking.sort(key=lambda x: x["score"], reverse=True)
 
@@ -218,7 +234,7 @@ def _write_summary_sheet(wb, patterns):
     ws["A7"] = "Model Rankings"
     ws["A7"].font = Font(bold=True, size=14)
 
-    headers = ["Rank", "Model", "Perfect", "Partial", "None", "Total", "Perfect %", "Score"]
+    headers = ["Rank", "Model", "Perfect", "Perfect %", "Partial", "Partial %", "None", "None %", "Missing", "Missing %", "score"]
     for c, h in enumerate(headers, 1):
         _hdr_cell(ws, 8, c, h)
 
@@ -226,11 +242,14 @@ def _write_summary_sheet(wb, patterns):
         ws.cell(row=i, column=1, value=i - 8)
         ws.cell(row=i, column=2, value=mr["model"])
         ws.cell(row=i, column=3, value=mr["perfect"])
-        ws.cell(row=i, column=4, value=mr["partial"])
-        ws.cell(row=i, column=5, value=mr["none"])
-        ws.cell(row=i, column=6, value=mr["total"])
-        ws.cell(row=i, column=7, value=f"{mr['perfect_pct']:.1f}%")
-        ws.cell(row=i, column=8, value=f"{mr['score']:.1f}")
+        ws.cell(row=i, column=4, value=f"{mr['perfect_pct']:.1f}%")
+        ws.cell(row=i, column=5, value=mr["partial"])
+        ws.cell(row=i, column=6, value=f"{mr['partial_pct']:.1f}%")
+        ws.cell(row=i, column=7, value=mr["none"])
+        ws.cell(row=i, column=8, value=f"{mr['none_pct']:.1f}%")
+        ws.cell(row=i, column=9, value=mr["missing"])
+        ws.cell(row=i, column=10, value=f"{mr['missing_pct']:.1f}%")
+        ws.cell(row=i, column=11, value=f"{mr['score']:.1f}")
 
     # Metric difficulty
     start_row = 9 + len(patterns["model_ranking"]) + 1
@@ -244,7 +263,7 @@ def _write_summary_sheet(wb, patterns):
         ws.cell(row=i, column=1, value=md["metric"])
         ws.cell(row=i, column=2, value=f"{md['avg_perfect_pct']:.1f}%")
 
-    for c in range(1, 9):
+    for c in range(1, 12):
         ws.column_dimensions[get_column_letter(c)].width = 16
 
 
@@ -261,7 +280,7 @@ def _write_by_metric_sheet(wb, stats, models):
         ws.cell(row=row, column=1).font = Font(bold=True, size=13)
         row += 1
 
-        headers = ["Model", "Perfect", "Perfect %", "Partial", "Partial %", "None", "None %"]
+        headers = ["Model", "Perfect", "Perfect %", "Partial", "Partial %", "None", "None %", "Missing", "Missing %"]
         for c, h in enumerate(headers, 1):
             _hdr_cell(ws, row, c, h)
         row += 1
@@ -277,11 +296,13 @@ def _write_by_metric_sheet(wb, stats, models):
             ws.cell(row=row, column=5, value=f"{s['partial_pct']:.1f}%")
             ws.cell(row=row, column=6, value=s["none_count"])
             ws.cell(row=row, column=7, value=f"{s['none_pct']:.1f}%")
+            ws.cell(row=row, column=8, value=s["missing_count"])
+            ws.cell(row=row, column=9, value=f"{s['missing_pct']:.1f}%")
             row += 1
 
         row += 1  # blank line between metrics
 
-    for c in range(1, 8):
+    for c in range(1, 10):
         ws.column_dimensions[get_column_letter(c)].width = 14
 
 
@@ -357,8 +378,8 @@ def print_console_summary(patterns: dict):
     print("\nModel Rankings:")
     for i, mr in enumerate(patterns["model_ranking"], 1):
         print(f"  {i}. {mr['model']:<15} "
-              f"Perfect: {mr['perfect']:3d}  Partial: {mr['partial']:3d}  "
-              f"None: {mr['none']:3d}  ({mr['perfect_pct']:.1f}% perfect)")
+              f"Perfect: {mr['perfect']:3d} ({mr['perfect_pct']:.1f}% perfect) Partial: {mr['partial']:3d} ({mr['partial_pct']:.1f}% partial)  Missing: {mr['missing']:3d} ({mr['missing_pct']:.1f}% missing) "
+              f"None: {mr['none']:3d}  ({mr['none_pct']:.1f}% none)")
 
     print("\nMetric Difficulty (easiest -> hardest):")
     for md in patterns["metric_difficulty"]:

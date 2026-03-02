@@ -1,7 +1,7 @@
 {
 	"info": {
 		"name": "SIM-AI Evaluation API",
-		"description": "API for evaluating student innovation ideas. Each request runs all 3 AI models (Gemini 2.5 Flash, GPT-4o-mini, GPT-5) in parallel and returns scores + feedback from each.",
+		"description": "API for evaluating student innovation ideas. Uses Gemini 2.5 Flash to score each idea across 5 dimensions and returns a weighted numeric total out of 100. No feedback or reason text — numeric output only.",
 		"schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
 	},
 	"variable": [
@@ -27,7 +27,7 @@
 			"response": []
 		},
 		{
-			"name": "Evaluate Idea - All Models (Scores + Feedback)",
+			"name": "Evaluate Idea — Numeric Scores",
 			"request": {
 				"method": "POST",
 				"header": [
@@ -45,32 +45,22 @@
 					"host": ["{{base_url}}"],
 					"path": ["api", "evaluate_students_ideas", ""]
 				},
-				"description": "Evaluate a student idea with scores AND feedback from all 3 models (gemini-2.5-flash, gpt-4o-mini, gpt-5) in parallel. Response time: 20-60 seconds."
+				"description": "Evaluate a student idea using Gemini 2.5 Flash. Returns 5 dimension scores (1–10 each) and a weighted total_score out of 100. No metadata, no reason text, no feedback."
 			},
-			"response": []
-		},
-		{
-			"name": "Evaluate Idea - All Models (Scores Only)",
-			"request": {
-				"method": "POST",
-				"header": [
-					{
-						"key": "Content-Type",
-						"value": "application/json"
-					}
-				],
-				"body": {
-					"mode": "raw",
-					"raw": "{\n  \"id\": \"SIM-2025-5678\",\n  \"problem\": \"Food waste in school cafeterias leads to environmental and financial losses.\",\n  \"solution\": \"A smart tray system that weighs leftover food and displays real-time waste statistics on a cafeteria dashboard, encouraging students to reduce waste through gamification.\",\n  \"is_feedback\": false\n}"
-				},
-				"url": {
-					"raw": "{{base_url}}/api/evaluate_students_ideas/",
-					"host": ["{{base_url}}"],
-					"path": ["api", "evaluate_students_ideas", ""]
-				},
-				"description": "Evaluate a student idea with scores ONLY (no feedback) from all 3 models. Faster response since it skips feedback generation."
-			},
-			"response": []
+			"response": [
+				{
+					"name": "200 OK — Numeric Scores",
+					"status": "OK",
+					"code": 200,
+					"header": [
+						{
+							"key": "Content-Type",
+							"value": "application/json"
+						}
+					],
+					"body": "{\n  \"success\": true,\n  \"input\": {\n    \"problem\": \"Students in rural areas lack access to quality science labs...\",\n    \"solution\": \"A mobile app that uses AR to simulate science experiments...\"\n  },\n  \"scores\": {\n    \"novelty\":        { \"score\": 7.0 },\n    \"usefulness\":     { \"score\": 8.0 },\n    \"feasibility\":    { \"score\": 7.0 },\n    \"scalability\":    { \"score\": 9.0 },\n    \"sustainability\": { \"score\": 9.0 }\n  },\n  \"total_score\": 78.3\n}"
+				}
+			]
 		}
 	]
 }

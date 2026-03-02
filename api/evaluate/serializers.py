@@ -11,8 +11,3 @@ class EvaluateIdeaSerializer(serializers.Serializer):
     solution = serializers.CharField(
         help_text="Student's proposed solution",
     )
-    is_feedback = serializers.BooleanField(
-        default=True,
-        required=False,
-        help_text="True for scores + feedback, False for scores only",
-    )

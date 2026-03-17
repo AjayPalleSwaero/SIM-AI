@@ -1,5 +1,7 @@
 # API keys
 .env
+src/env
+src/env/
 
 # Python
 __pycache__/
